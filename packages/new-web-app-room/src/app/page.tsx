@@ -1,84 +1,252 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 
-const slogans = [
-  "Turn chats into apps",
-  "Prompt. Ship. Repeat.",
-  "Build anything from a chat",
-  "Ideas → Apps, instantly",
-  "From zero to MVP in minutes",
-  "Your cofounder in the command line",
-  "Draft, iterate, deploy",
-  "Ship faster than you can type",
-  "Design in text, deliver in code",
-  "Dream it. Prompt it. Run it.",
-  "Chat-native app building",
-  "From prompt to product",
-  "One prompt, infinite apps",
-  "Stop scaffolding. Start shipping.",
-  "Prototype at the speed of thought",
-  "Make conversations executable"
+const reindeer = [
+  { name: 'Dasher', emoji: '🦌', color: 'text-amber-400' },
+  { name: 'Dancer', emoji: '🦌', color: 'text-pink-400' },
+  { name: 'Prancer', emoji: '🦌', color: 'text-purple-400' },
+  { name: 'Vixen', emoji: '🦌', color: 'text-green-400' },
+  { name: 'Comet', emoji: '🦌', color: 'text-blue-400' },
+  { name: 'Cupid', emoji: '🦌', color: 'text-red-400' },
+  { name: 'Donner', emoji: '🦌', color: 'text-orange-400' },
+  { name: 'Blitzen', emoji: '🦌', color: 'text-yellow-400' },
+  { name: 'Rudolph', emoji: '🔴', color: 'text-red-500' }
 ];
 
-export default function Landing() {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isVisible, setIsVisible] = useState(true);
+export default function ReindeerReactionGame() {
+  const [gameState, setGameState] = useState('menu'); // 'menu', 'playing', 'gameOver'
+  const [score, setScore] = useState(0);
+  const [lives, setLives] = useState(3);
+  const [currentReindeer, setCurrentReindeer] = useState('');
+  const [visibleReindeer, setVisibleReindeer] = useState(reindeer.slice(0, 4));
+  const [timeLeft, setTimeLeft] = useState(3000);
+  const [level, setLevel] = useState(1);
+  const [combo, setCombo] = useState(0);
+  const [showFeedback, setShowFeedback] = useState('');
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setIsVisible(false);
+  const startGame = () => {
+    setGameState('playing');
+    setScore(0);
+    setLives(3);
+    setLevel(1);
+    setCombo(0);
+    setVisibleReindeer(reindeer.slice(0, 4));
+    callNextReindeer();
+  };
+
+  const callNextReindeer = useCallback(() => {
+    if (gameState !== 'playing') return;
+    
+    const availableReindeer = visibleReindeer;
+    const randomReindeer = availableReindeer[Math.floor(Math.random() * availableReindeer.length)];
+    setCurrentReindeer(randomReindeer.name);
+    
+    // Adjust time based on level
+    const baseTime = Math.max(1500, 3000 - (level - 1) * 200);
+    setTimeLeft(baseTime);
+  }, [gameState, visibleReindeer, level]);
+
+  const handleReindeerClick = (clickedName: string) => {
+    if (gameState !== 'playing' || !currentReindeer) return;
+
+    if (clickedName === currentReindeer) {
+      // Correct!
+      const points = 10 + (combo * 2);
+      setScore(prev => prev + points);
+      setCombo(prev => prev + 1);
+      setShowFeedback('🎉 Correct!');
+      
+      // Level up every 5 correct answers
+      if ((score + points) % 50 === 0 && level < 9) {
+        setLevel(prev => prev + 1);
+        setVisibleReindeer(reindeer.slice(0, Math.min(4 + Math.floor(level / 2), 9)));
+      }
+      
       setTimeout(() => {
-        setCurrentIndex((prev) => (prev + 1) % slogans.length);
-        setIsVisible(true);
-      }, 400);
-    }, 2800);
+        setShowFeedback('');
+        callNextReindeer();
+      }, 500);
+    } else {
+      // Wrong!
+      setLives(prev => prev - 1);
+      setCombo(0);
+      setShowFeedback('❌ Wrong!');
+      
+      setTimeout(() => {
+        setShowFeedback('');
+        if (lives <= 1) {
+          setGameState('gameOver');
+        } else {
+          callNextReindeer();
+        }
+      }, 800);
+    }
+  };
 
-    return () => clearInterval(interval);
-  }, []);
+  // Timer countdown
+  useEffect(() => {
+    if (gameState !== 'playing' || !currentReindeer) return;
+
+    const timer = setInterval(() => {
+      setTimeLeft(prev => {
+        if (prev <= 100) {
+          // Time's up!
+          setLives(current => current - 1);
+          setCombo(0);
+          setShowFeedback('⏰ Too slow!');
+          
+          setTimeout(() => {
+            setShowFeedback('');
+            if (lives <= 1) {
+              setGameState('gameOver');
+            } else {
+              callNextReindeer();
+            }
+          }, 800);
+          
+          return 0;
+        }
+        return prev - 50;
+      });
+    }, 50);
+
+    return () => clearInterval(timer);
+  }, [gameState, currentReindeer, lives, callNextReindeer]);
+
+  if (gameState === 'menu') {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-blue-900 via-blue-800 to-blue-900 text-white flex flex-col items-center justify-center p-6">
+        <div className="text-center mb-8">
+          <h1 className="text-6xl font-bold mb-4 text-red-400">🎅</h1>
+          <h1 className="text-4xl md:text-6xl font-bold mb-4">Reindeer Reaction</h1>
+          <p className="text-xl md:text-2xl mb-8 text-blue-200">
+            Santa calls out reindeer names - tap the right one fast!
+          </p>
+        </div>
+        
+        <div className="grid grid-cols-3 gap-4 mb-8">
+          {reindeer.slice(0, 6).map((deer) => (
+            <div key={deer.name} className="text-center">
+              <div className="text-4xl mb-2">{deer.emoji}</div>
+              <div className={`text-sm ${deer.color}`}>{deer.name}</div>
+            </div>
+          ))}
+        </div>
+        
+        <button
+          onClick={startGame}
+          className="bg-red-600 hover:bg-red-700 text-white font-bold py-4 px-8 rounded-full text-xl transition-colors"
+        >
+          🎮 Start Game
+        </button>
+      </div>
+    );
+  }
+
+  if (gameState === 'gameOver') {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-red-900 via-red-800 to-red-900 text-white flex flex-col items-center justify-center p-6">
+        <div className="text-center mb-8">
+          <h1 className="text-6xl font-bold mb-4">🎄</h1>
+          <h1 className="text-4xl md:text-6xl font-bold mb-4">Game Over!</h1>
+          <p className="text-2xl mb-4">Final Score: <span className="text-yellow-400 font-bold">{score}</span></p>
+          <p className="text-xl mb-8 text-red-200">
+            {score >= 100 ? "🏆 Santa's Helper!" : score >= 50 ? "🎁 Nice job!" : "🎅 Keep practicing!"}
+          </p>
+        </div>
+        
+        <button
+          onClick={startGame}
+          className="bg-green-600 hover:bg-green-700 text-white font-bold py-4 px-8 rounded-full text-xl transition-colors mr-4"
+        >
+          🔄 Play Again
+        </button>
+      </div>
+    );
+  }
 
   return (
-    <div className="relative h-[100dvh] w-full overflow-hidden bg-black text-white">
-      {/* Enhanced animated aurora background layers */}
-      <div className="absolute inset-0 bg-aurora-layer-1" />
-      <div className="absolute inset-0 bg-aurora-layer-2" />
-      <div className="absolute inset-0 bg-aurora-layer-3" />
-      
-      {/* Floating particles overlay */}
-      <div className="absolute inset-0 bg-particles" />
-      
-      {/* Main content - centered */}
-      <main className="relative z-10 h-full flex flex-col items-center justify-center px-6">
-        <h1 className="text-center text-[clamp(28px,6vw,64px)] font-medium tracking-tight mb-4">
-          Turn Chats into Apps
-        </h1>
-        
-        {/* Rotating slogans */}
-        <div className="mt-4 h-8 md:h-10 overflow-hidden flex items-center justify-center">
-          <span
-            className={`inline-block text-center text-[clamp(18px,3vw,32px)] font-light transition-all duration-[400ms] ease-in-out ${
-              isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'
-            }`}
+    <div className="min-h-screen bg-gradient-to-b from-green-900 via-green-800 to-green-900 text-white p-4">
+      {/* Falling snow effect */}
+      <div className="fixed inset-0 pointer-events-none">
+        {[...Array(20)].map((_, i) => (
+          <div
+            key={i}
+            className="absolute text-white opacity-70 animate-pulse"
+            style={{
+              left: `${Math.random() * 100}%`,
+              animationDelay: `${Math.random() * 3}s`,
+              fontSize: `${Math.random() * 10 + 10}px`
+            }}
           >
-            {slogans[currentIndex]}
-          </span>
+            ❄️
+          </div>
+        ))}
+      </div>
+
+      {/* Game UI */}
+      <div className="relative z-10">
+        {/* Header */}
+        <div className="flex justify-between items-center mb-6">
+          <div className="text-xl">
+            Score: <span className="text-yellow-400 font-bold">{score}</span>
+            {combo > 1 && <span className="text-orange-400 ml-2">🔥 {combo}x</span>}
+          </div>
+          <div className="text-xl">
+            Level: <span className="text-blue-400 font-bold">{level}</span>
+          </div>
+          <div className="text-xl">
+            Lives: <span className="text-red-400">{Array(lives).fill('❤️').join('')}</span>
+          </div>
         </div>
-      </main>
-      
-      {/* Start Prompting arrow pointing left - bottom left */}
-      <div className="absolute left-6 md:left-8 bottom-[5%] z-20 flex items-center gap-3 arrow-point-left">
-        <div className="flex items-center gap-2 text-white/80 font-medium text-sm md:text-base">
-          <svg 
-            className="w-5 h-5 md:w-6 md:h-6 animate-bounce-horizontal" 
-            fill="none" 
-            viewBox="0 0 24 24" 
-            stroke="currentColor"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-          </svg>
-          <span>Start prompting</span>
+
+        {/* Santa's Call */}
+        <div className="text-center mb-8">
+          <div className="text-6xl mb-4">🎅</div>
+          <div className="text-2xl md:text-4xl font-bold mb-4">
+            {currentReindeer ? `"${currentReindeer}!"` : 'Get Ready...'}
+          </div>
+          
+          {/* Timer Bar */}
+          {currentReindeer && (
+            <div className="w-full max-w-md mx-auto bg-gray-700 rounded-full h-4 mb-4">
+              <div
+                className="bg-red-500 h-4 rounded-full transition-all duration-75 ease-linear"
+                style={{ width: `${(timeLeft / 3000) * 100}%` }}
+              />
+            </div>
+          )}
+          
+          {/* Feedback */}
+          {showFeedback && (
+            <div className="text-3xl font-bold animate-bounce">
+              {showFeedback}
+            </div>
+          )}
+        </div>
+
+        {/* Reindeer Grid */}
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 max-w-4xl mx-auto">
+          {visibleReindeer.map((deer) => (
+            <button
+              key={deer.name}
+              onClick={() => handleReindeerClick(deer.name)}
+              className={`
+                bg-white/10 hover:bg-white/20 rounded-xl p-6 transition-all duration-200
+                transform hover:scale-105 active:scale-95
+                ${currentReindeer === deer.name ? 'ring-4 ring-yellow-400 animate-pulse' : ''}
+              `}
+            >
+              <div className="text-6xl mb-2">{deer.emoji}</div>
+              <div className={`text-xl font-bold ${deer.color}`}>
+                {deer.name}
+              </div>
+            </button>
+          ))}
         </div>
       </div>
     </div>
   );
 }
+
